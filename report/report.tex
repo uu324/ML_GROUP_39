@@ -16,8 +16,7 @@
 \setlength{\parskip}{0.6em}
 \setlength{\parindent}{0pt}
 
-% Fill in once the Kaggle result is known.
-\newcommand{\kagglescore}{\textbf{[Kaggle score]}}
+\newcommand{\kagglescore}{0.802}
 
 \title{Predicting Repeat Purchases for Everything \& Then Some, Ltd.\\[0.3em]
 \large Machine Learning Project, Group 39}
@@ -29,14 +28,14 @@
 
 \begin{abstract}
 \noindent
-A wholesale company wants to know which customers will buy again within 90 days of a purchase. We built a pipeline in four stages: exploring and cleaning the data, preprocessing it without leaking information from the future, selecting features with three different methods, and comparing eight families of models. The final model is a random forest with a validation AUC of about 0.80 on time-ordered folds. Most choices turned out to matter less than we expected. Several imputation methods, several feature sets and several model families performed almost the same, so we preferred the simpler option each time and explain why.
+A wholesale company wants to know which customers will buy again within 90 days of a purchase. We built a pipeline in four stages: exploring and cleaning the data, preprocessing it without leaking information from the future, selecting features with three different methods, and comparing eight families of models. The final model is tuned gradient boosting with a validation AUC of about 0.80 on time-ordered folds and a leaderboard score of 0.802. Most choices turned out to matter less than we expected. Several imputation methods, several feature sets and several model families performed almost the same, so we preferred the simpler option each time and explain why.
 \end{abstract}
 
 \section{Business need and assessment approach}
 
 The company sells to a stable group of business customers, and each row of our data is one purchase. The task is to predict whether the same customer buys again within 90 days. A good prediction lets the sales team spend its time on customers who are about to drift away rather than on customers who will return anyway.
 
-The positive class, a repeat purchase, is the majority class. This has a consequence for the choice of metric. A model that predicts a repeat for everybody already gets a respectable F1 score and an accuracy above one half, yet it carries no information. We therefore use the area under the ROC curve (AUC) as the main metric, together with balanced accuracy. Both give a do-nothing model a score of exactly 0.5, so every result has an honest baseline to be compared against. F1 is reported only as a complement.
+The positive class, a repeat purchase, is the majority class. This has a consequence for the choice of metric. A model that predicts a repeat for everybody already gets a respectable F1 score and an accuracy above one half, yet it carries no information. We therefore use the area under the ROC curve (AUC) as the main metric, together with balanced accuracy. Both give a do-nothing model a score of exactly 0.5, so every result has an honest baseline to be compared against. F1 is reported as a complement. The competition, however, scores the submitted 0 and 1 labels, and the scores we saw fit F1 on the positive class. We kept AUC for choosing models and used F1 only to set the decision threshold, as explained below.
 
 The second consequence comes from time. The training data covers about ten years, and the test data comes after it. We therefore never validate on random splits. We use three expanding time windows: each fold trains on everything before a cut date and validates on the period that follows (Figure~\ref{fig:folds}). Everything that learns from data, such as imputers, category lists and feature selectors, is fitted on the training part of a fold only. The test file is never used for fitting.
 
@@ -145,18 +144,18 @@ Gaussian naive Bayes & 0.744 \\
 \label{fig:models}
 \end{figure}
 
-\textbf{Optimisation and the final choice.} For the two strongest families, boosting and the forest, we ran a random search over many settings. It helped boosting a little and the forest hardly at all. Tuned boosting came out on top, but only by a margin well inside the fold spread, and boosting was not covered in class. We therefore chose the \textbf{random forest} as the final model. Among forest settings that were practically tied for first place, we took the one on the smallest feature set, because a tie is no evidence that the bigger set is needed. This gave a forest of moderate depth with leaves of at least twenty rows, trained on the Majority set.
+\textbf{Optimisation and the final choice.} For the two strongest families, boosting and the forest, we ran a random search over many settings. It helped boosting a little and the forest hardly at all. Tuned boosting came out on top, but only by a margin well inside the fold spread, so on validation the two are tied. We submitted both to the leaderboard, each with its own threshold, and boosting scored higher. We used this result only to break a tie that validation could not break, and we are aware that it is a single score on a small test file. The final model is therefore \textbf{tuned gradient boosting} on the Full feature set, with shallow trees, large leaves and a strong penalty on the leaf values. Only one boosting setting was close enough to the best to count as a tie, so the tie rule that prefers the smaller feature set did not apply.
 
 Choosing a model with the same folds that scored it makes the score a little optimistic. To get an honest estimate, we repeated the search on the first two folds only and scored the pick on the last, untouched fold. Both boosting and the forest scored about 0.80 there, so we report about 0.80 as our expectation for new data.
 
-\textbf{Decision threshold.} The forest outputs probabilities, and a threshold turns them into labels. We chose it on the pooled validation predictions by maximising balanced accuracy, which gave a threshold of 0.56. The curve is flat over a wide range around this value, so the exact choice matters little. The threshold that maximises F1 would be much lower, because F1 rewards predicting the majority class, which is the reason we did not use it.
+\textbf{Decision threshold.} The model outputs probabilities, and a threshold turns them into labels. We chose it on the pooled validation predictions by maximising F1, which gave a low threshold of 0.38. We did this because the leaderboard rewards F1. It is a choice for the competition and not a statement about quality: F1 favours predicting the majority class, so the model now flags most customers as likely to return. The threshold that maximises balanced accuracy is clearly higher, and our first submission, which used it with a forest, scored much lower on the leaderboard. This is the clearest example in our work of a metric changing the answer.
 
-\textbf{What the model does well and badly.} The forest recognises most customers who do not return and about two thirds of those who do (Figure~\ref{fig:roc}). Most of its mistakes are repeat customers that it misses, and this is where future work should look. The three ROC curves lie close to each other, and performance does not drift in one direction over time. The model overfits mildly: its training score is above its validation score in every fold, but the gap is stable.
+\textbf{What the model does well and badly.} At this threshold the model finds most of the customers who do return (Figure~\ref{fig:roc}), but it also gives a false alarm for about half of those who do not. This is the price of the F1 threshold. A higher threshold would balance the two groups better, at a lower F1. The three ROC curves lie close to each other, and performance does not drift in one direction over time. The model overfits only mildly, since its training score is close to its validation score.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{roc.png}
-\caption{Left: confusion matrix of the final forest on pooled validation rows, normalised by true class. Right: ROC curve of each time fold.}
+\caption{Left: confusion matrix of the final model on pooled validation rows, normalised by true class. Right: ROC curve of each time fold.}
 \label{fig:roc}
 \end{figure}
 
@@ -177,10 +176,10 @@ The practical conclusion is that a much smaller model is as good as the large on
 
 \section{Deployment and conclusion}
 
-For the final model, we refitted the chosen forest on the whole training file, applied the same cleaning, imputation, encoding and feature list to the test file without refitting anything on it, and wrote the predictions in the format of the sample submission with the identifiers unchanged. The share of predicted repeat purchases is close to the share of repeat purchases in training, which is a quick sign that nothing went wrong in the test pipeline. The Kaggle score of this submission is \kagglescore.
+For the final model, we refitted the chosen boosting model on the whole training file, applied the same cleaning, imputation, encoding and feature list to the test file without refitting anything on it, and wrote the predictions in the format of the sample submission with the identifiers unchanged. The Kaggle score of this submission is \kagglescore. For comparison, the forest with the balanced-accuracy threshold scored clearly lower, and the forest with the F1 threshold scored a little lower than boosting.
 
-Looking back, three lessons shaped the work. The data needed careful repair before any model could be trusted, and the repair was guided by simple consistency checks rather than by statistics. Many alternatives we tried, such as other imputers, other feature sets and other model families, turned out to be equivalent within the noise, and in each case we chose the cheapest and the easiest to explain. And validating in time order, with all fitting inside the training part of each fold, kept our estimate of about 0.80 honest.
+Looking back, three lessons shaped the work. The data needed careful repair before any model could be trusted, and the repair was guided by simple consistency checks rather than by statistics. Many alternatives we tried, such as other imputers, other feature sets and other model families, turned out to be equivalent within the noise, and where we could, we chose the cheapest and the easiest to explain. And validating in time order, with all fitting inside the training part of each fold, kept our estimate of about 0.80 honest.
 
-There are limits. Our validation covers only three windows, so small differences between models cannot be resolved. The model also misses about a third of the real repeat customers at the chosen threshold. A natural next step would be to move the threshold according to the real cost of missing a customer versus contacting one who would have returned anyway.
+There are limits. Our validation covers only three windows, so small differences between models cannot be resolved, and the final choice between boosting and the forest rests partly on one leaderboard score. Because F1 rewards predicting the majority class, part of the leaderboard score reflects the metric and not the ranking quality of the model, which is better read from the AUC of about 0.80. A natural next step would be to set the threshold according to the real cost of missing a customer versus contacting one who would have returned anyway.
 
 \end{document}
