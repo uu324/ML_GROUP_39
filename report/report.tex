@@ -16,7 +16,6 @@
 \setlength{\parskip}{0.6em}
 \setlength{\parindent}{0pt}
 
-\newcommand{\kagglescore}{0.802}
 
 \title{Predicting Repeat Purchases for Everything \& Then Some, Ltd.\\[0.3em]
 \large Machine Learning Project, Group 39}
@@ -28,7 +27,7 @@
 
 \begin{abstract}
 \noindent
-A wholesale company wants to know which customers will buy again within 90 days of a purchase. We built a pipeline in four stages: exploring and cleaning the data, preprocessing it without leaking information from the future, selecting features with three different methods, and comparing eight families of models. The final model is tuned gradient boosting with a validation AUC of about 0.80 on time-ordered folds and a leaderboard score of 0.802. Most choices turned out to matter less than we expected. Several imputation methods, several feature sets and several model families performed almost the same, so we preferred the simpler option each time and explain why.
+A wholesale company wants to know which customers will buy again within 90 days of a purchase. We built a pipeline in four stages: exploring and cleaning the data, preprocessing it without leaking information from the future, selecting features with three different methods, and comparing eight families of models. The final model is tuned gradient boosting and was evaluated on time-ordered folds and on the Kaggle leaderboard. Most choices turned out to matter less than we expected. Several imputation methods, several feature sets and several model families performed almost the same, so we preferred the simpler option each time and explain why.
 \end{abstract}
 
 \section{Business need and assessment approach}
@@ -114,28 +113,7 @@ We also tried the idea that ratios of existing columns, such as spend per purcha
 
 \textbf{Models.} We compared eight families, all from class or vanilla scikit-learn: a decision tree, logistic regression (with L2, L1 and elastic net penalties), a random forest, bagged trees, k-nearest neighbours, Gaussian naive Bayes, a soft-voting ensemble of logistic regression, forest and kNN, and gradient boosting as a stronger benchmark. Each was tried on the three feature sets, with a grid of settings, and scored by mean AUC over the three time folds. A model that predicts the majority class for everyone serves as the floor.
 
-\textbf{Results.} Table~\ref{tab:models} shows the best AUC reached by each family, and Figure~\ref{fig:models} shows it per feature set with the spread over folds. Five families, boosting, random forest, soft vote, bagging and L1 logistic regression, end up within about one hundredth of AUC of each other. That gap is smaller than the spread between folds, so we cannot say that one of them is truly better. Below this group are the single tree, kNN, which suffers from the large number of columns, and naive Bayes, whose independence assumption is clearly wrong for overlapping rolling windows. An unrestricted decision tree reaches a perfect score on its own training data and a much lower one on validation, a plain example of memorising instead of learning.
-
-\begin{table}[H]
-\centering
-\caption{Best mean validation AUC per model family over the three time folds (any feature set).}
-\label{tab:models}
-\begin{tabular}{lc}
-\toprule
-Model family & AUC \\
-\midrule
-Always predict the majority class (floor) & 0.500 \\
-Gradient boosting (tuned) & 0.806 \\
-Random forest & 0.801 \\
-Soft vote (logistic, forest, kNN) & 0.799 \\
-Bagged trees & 0.798 \\
-Logistic regression (L1) & 0.797 \\
-Decision tree & 0.774 \\
-k-nearest neighbours & 0.774 \\
-Gaussian naive Bayes & 0.744 \\
-\bottomrule
-\end{tabular}
-\end{table}
+\textbf{Results.} Figure~\ref{fig:models} shows the best configuration of each family on each feature set, with the spread over folds. Five families, boosting, random forest, soft vote, bagging and L1 logistic regression, end up close to each other. That gap is smaller than the spread between folds, so we cannot say that one of them is truly better. Below this group are the single tree, kNN, which suffers from the large number of columns, and naive Bayes, whose independence assumption is clearly wrong for overlapping rolling windows. An unrestricted decision tree reaches a perfect score on its own training data and a much lower one on validation, a plain example of memorising instead of learning.
 
 \begin{figure}[H]
 \centering
@@ -146,7 +124,7 @@ Gaussian naive Bayes & 0.744 \\
 
 \textbf{Optimisation and the final choice.} For the two strongest families, boosting and the forest, we ran a random search over many settings. It helped boosting a little and the forest hardly at all. Tuned boosting came out on top, but only by a margin well inside the fold spread, so on validation the two are tied. We submitted both to the leaderboard, each with its own threshold, and boosting scored higher. We used this result only to break a tie that validation could not break, and we are aware that it is a single score on a small test file. The final model is therefore \textbf{tuned gradient boosting} on the Full feature set, with shallow trees, large leaves and a strong penalty on the leaf values. Only one boosting setting was close enough to the best to count as a tie, so the tie rule that prefers the smaller feature set did not apply.
 
-Choosing a model with the same folds that scored it makes the score a little optimistic. To get an honest estimate, we repeated the search on the first two folds only and scored the pick on the last, untouched fold. Both boosting and the forest scored about 0.80 there, so we report about 0.80 as our expectation for new data.
+Choosing a model with the same folds that scored it makes the score a little optimistic. To get an honest estimate, we repeated the search on the first two folds only and scored the pick on the last, untouched fold. Both boosting and the forest did about as well there as in the main comparison, so we expect similar performance on new data.
 
 \textbf{Decision threshold.} The model outputs probabilities, and a threshold turns them into labels. We chose it on the pooled validation predictions by maximising F1, which gave a low threshold of 0.38. We did this because the leaderboard rewards F1. It is a choice for the competition and not a statement about quality: F1 favours predicting the majority class, so the model now flags most customers as likely to return. The threshold that maximises balanced accuracy is clearly higher, and our first submission, which used it with a forest, scored much lower on the leaderboard. This is the clearest example in our work of a metric changing the answer.
 
@@ -176,10 +154,10 @@ The practical conclusion is that a much smaller model is as good as the large on
 
 \section{Deployment and conclusion}
 
-For the final model, we refitted the chosen boosting model on the whole training file, applied the same cleaning, imputation, encoding and feature list to the test file without refitting anything on it, and wrote the predictions in the format of the sample submission with the identifiers unchanged. The Kaggle score of this submission is \kagglescore. For comparison, the forest with the balanced-accuracy threshold scored clearly lower, and the forest with the F1 threshold scored a little lower than boosting.
+For the final model, we refitted the chosen boosting model on the whole training file, applied the same cleaning, imputation, encoding and feature list to the test file without refitting anything on it, and wrote the predictions in the format of the sample submission with the identifiers unchanged. We submitted this file to the Kaggle competition. For comparison, the forest with the balanced-accuracy threshold scored clearly lower, and the forest with the F1 threshold scored a little lower than boosting.
 
-Looking back, three lessons shaped the work. The data needed careful repair before any model could be trusted, and the repair was guided by simple consistency checks rather than by statistics. Many alternatives we tried, such as other imputers, other feature sets and other model families, turned out to be equivalent within the noise, and where we could, we chose the cheapest and the easiest to explain. And validating in time order, with all fitting inside the training part of each fold, kept our estimate of about 0.80 honest.
+Looking back, three lessons shaped the work. The data needed careful repair before any model could be trusted, and the repair was guided by simple consistency checks rather than by statistics. Many alternatives we tried, such as other imputers, other feature sets and other model families, turned out to be equivalent within the noise, and where we could, we chose the cheapest and the easiest to explain. And validating in time order, with all fitting inside the training part of each fold, kept our estimate honest.
 
-There are limits. Our validation covers only three windows, so small differences between models cannot be resolved, and the final choice between boosting and the forest rests partly on one leaderboard score. Because F1 rewards predicting the majority class, part of the leaderboard score reflects the metric and not the ranking quality of the model, which is better read from the AUC of about 0.80. A natural next step would be to set the threshold according to the real cost of missing a customer versus contacting one who would have returned anyway.
+There are limits. Our validation covers only three windows, so small differences between models cannot be resolved, and the final choice between boosting and the forest rests partly on one leaderboard score. Because F1 rewards predicting the majority class, part of the leaderboard score reflects the metric and not the ranking quality of the model, which is better read from the AUC. A natural next step would be to set the threshold according to the real cost of missing a customer versus contacting one who would have returned anyway.
 
 \end{document}
