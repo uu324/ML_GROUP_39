@@ -1,0 +1,16 @@
+[project]
+name = "ml-group-39"
+version = "0.1.0"
+description = "NOVA IMS ML homework 2026, Group 39: repeat purchase within 90 days"
+requires-python = "==3.12.*"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "scipy",
+    "matplotlib",
+    "seaborn",
+    "jupyter",
+    "nbconvert",
+    "ipykernel",
+]

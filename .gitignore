@@ -1,0 +1,9 @@
+CLAUDE.md
+*.joblib
+learning_guide/
+claude_docs/
+WHAT_WE_TRIED.md
+CRITICAL_REVIEW_PLAN.md
+my_notes/
+theoreticals/
+.DS_Store
